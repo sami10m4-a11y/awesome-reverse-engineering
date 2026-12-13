@@ -18,7 +18,7 @@ var CONFIG = {
   classPatterns: [
     /^com\.examplebroker\./,
     /^global\.examplebroker\./,
-    /^com\.longport/,
+    /^com\.examplebroker\.brand2/,
     /^uniffi\./,
     /^okhttp3\./,
     /^com\.examplechat-sdk\./

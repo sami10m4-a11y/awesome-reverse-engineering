@@ -60,7 +60,7 @@ adb shell "su -c 'chmod 644 /data/local/tmp/mitmproxy-ca-cert.pem'"   # after th
 adb push ~/.mitmproxy/mitmproxy-ca-cert.pem /data/local/tmp/           # used by 01-unpin-java.js add_ca mode
 
 # --- install the analysed build (hash must match the findings doc)
-adb install -r ../lb-re/examplebroker-online-release.apk
+adb install -r /path/to/examplebroker-online-release.apk   # not checked in here; your own extracted build
 ```
 
 Rooted emulator (AVD with a writable system image) is the cheapest option. Note that the app's
@@ -84,7 +84,7 @@ leaf certs (see §5 of the findings doc), so `add_ca` injects the proxy CA into 
 ## 3. Procedure
 
 ```bash
-cd lb-dyn
+cd examples/android-static-re-case-study/dynamic-toolkit
 # terminal A — wire recorder
 export PATH="$HOME/.local/bin:$PATH"
 mitmdump -s 04-mitm-addon.py --set lb_dir=lb-capture -p 8080

@@ -34,8 +34,16 @@
 var CONFIG = {
   maxBody: 2000,        // chars of body/response to print
   logCredentials: false, // passwords / tokens passed to setCredential / Session.set
-  logOrderPayloads: true // Order.submit/replace/withdraw byte[] (proto) preview + length
+  logOrderPayloads: true, // Order.submit/replace/withdraw byte[] (proto) preview + length
+  logSensitiveHeaders: false // if false, redacts auth/session/signature header VALUES below
 };
+var SENSITIVE_HEADER_NAMES = /^(authorization|cookie|set-cookie|x-api-signature|x-auth-block|x-session-id)$/i;
+// Note: x-timestamp is deliberately NOT redacted — §6 of the case study's replay/signature
+// analysis needs it, and it is not itself a credential.
+function redactHeaderValue(key, value) {
+  if (CONFIG.logSensitiveHeaders) return value;
+  return SENSITIVE_HEADER_NAMES.test(String(key)) ? '<redacted>' : value;
+}
 
 var hooked = [], missed = [];
 function log(tag, msg) { console.log('[' + tag + '] ' + msg); send({ tag: tag, msg: String(msg) }); }
@@ -48,7 +56,7 @@ function mapStr(m) {
   if (m === null || m === undefined) return 'null';
   try {
     var out = [], it = m.entrySet().iterator();
-    while (it.hasNext()) { var e = it.next(); out.push(e.getKey() + '=' + e.getValue()); }
+    while (it.hasNext()) { var e = it.next(); var k = e.getKey(); out.push(k + '=' + redactHeaderValue(k, e.getValue())); }
     return '{' + out.join(', ') + '}';
   } catch (e) { return String(m); }
 }
@@ -91,7 +99,7 @@ Java.perform(function () {
   hook('HttpClient mutators (setUrl/setHeader/setCredential/setLanguage/setClient/markPrimary/renew)', function () {
     var HC = Java.use('uniffi.engine_uniffi.HttpClient');
     HC.setUrl.overload('java.lang.String').implementation = function (u) { log('engine', 'setUrl(' + u + ')'); return this.setUrl(u); };
-    HC.setHeader.overload('java.lang.String', 'java.lang.String').implementation = function (k, v) { log('engine', 'setHeader(' + k + ': ' + v + ')'); return this.setHeader(k, v); };
+    HC.setHeader.overload('java.lang.String', 'java.lang.String').implementation = function (k, v) { log('engine', 'setHeader(' + k + ': ' + redactHeaderValue(k, v) + ')'); return this.setHeader(k, v); };
     HC.setLanguage.overload('java.lang.String').implementation = function (l) { log('engine', 'setLanguage(' + l + ')'); return this.setLanguage(l); };
     HC.markPrimary.overload().implementation = function () { log('engine', 'markPrimary()'); return this.markPrimary(); };
     HC.renew.overload().implementation = function () { log('engine', 'renew()'); return this.renew(); };

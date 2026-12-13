@@ -59,9 +59,10 @@ function redacted(name, value) {
   return CONFIG.redactRe.test(name) ? '<redacted ' + String(value).length + 'B>' : String(value);
 }
 function headersToStr(hm) {
+  // hm is an OkHttp okhttp3.Headers, NOT a java.util.Map — it has no entrySet(); iterate by index.
   if (!hm || !CONFIG.logHeaders) return '';
-  var out = [], it = hm.entrySet().iterator();
-  while (it.hasNext()) { var e = it.next(); out.push(e.getKey() + ': ' + redacted(e.getKey(), e.getValue())); }
+  var out = [], n = hm.size();
+  for (var i = 0; i < n; i++) { var k = hm.name(i); out.push(k + ': ' + redacted(k, hm.value(i))); }
   return ' {' + out.join(' | ') + '}';
 }
 
@@ -130,10 +131,12 @@ Java.perform(function () {
     var E = Java.use('com.examplebroker.common.certificate.e');
     E.b.overload().implementation = function () {
       var r = this.b();
+      if (CONFIG.mode === 'add_ca') { log('cert.e', 'b() (pinning enabled) original=' + r + ' (left as-is; add_ca trusts via (C) instead)'); return r; }
       log('cert.e', 'b() (pinning enabled) original=' + r + ' -> false');
       return false;
     };
     E.a.overload('boolean').implementation = function (z) {
+      if (CONFIG.mode === 'add_ca') { log('cert.e', 'a(' + z + ') left as-is (add_ca trusts via (C) instead)'); return this.a(z); }
       log('cert.e', 'a(' + z + ') -> a(false)');
       return this.a(false);
     };
@@ -250,7 +253,11 @@ Java.perform(function () {
     var SslErrorHandler = Java.use('android.webkit.SslErrorHandler');
     WVC.onReceivedSslError.overload('android.webkit.WebView', 'android.webkit.SslErrorHandler', 'android.net.http.SslError')
       .implementation = function (view, handler, err) {
-        log('webview', 'onReceivedSslError: ' + (err ? err.toString() : '?') + ' -> proceed()');
+        if (CONFIG.mode === 'add_ca') {
+          log('webview', 'onReceivedSslError: ' + (err ? err.toString() : '?') + ' -> original handling (add_ca should already be trusted via (C))');
+          return this.onReceivedSslError(view, handler, err);
+        }
+        log('webview', 'onReceivedSslError: ' + (err ? err.toString() : '?') + ' -> proceed() [trust_all]');
         try { handler.proceed(); } catch (e) { log('webview', 'proceed failed: ' + e); }
       };
     SslErrorHandler.proceed.implementation = function () {

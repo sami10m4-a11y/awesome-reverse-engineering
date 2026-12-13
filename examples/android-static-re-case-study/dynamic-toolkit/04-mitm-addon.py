@@ -11,10 +11,10 @@ Writes, under --set lb_dir (default ./lb-capture):
 Options (mitmproxy --set k=v):
     lb_dir        output directory                      (default: lb-capture)
     lb_hosts      comma-separated host substrings to capture, empty = all
-                  (default: examplebroker-api.com,examplebroker,longport,whalesit,examplebroker-ctrl.com)
+                  (default: examplebroker-api.com,examplebroker,examplebroker-brand2,examplebroker-brand3,examplebroker-ctrl.com)
     lb_all        true = capture every host, ignores lb_hosts   (default: false)
     lb_max_body   max bytes of a body written to disk, 0 = no limit (default: 8388608)
-    lb_redact     true = mask Authorization / cookie / x-api-signature values  (default: false)
+    lb_redact     true = mask Authorization / cookie / x-api-signature values  (default: true)
     lb_preview    characters of a WebSocket frame kept in index.jsonl (default: 200)
 
 Run:
@@ -24,6 +24,12 @@ Notes:
   * HTTP/2 is downgraded by mitmproxy unless you pass --set http2=false to disable it;
     for a protobuf/binary API keep HTTP/2 ON (default) and read bodies as bytes.
   * This addon never modifies traffic; it only records. Use --modify-body etc. for that.
+  * Redaction limits (lb_redact, default on): REDACT_HEADERS masks known auth/session headers;
+    REDACT_BODY_KEYS masks JSON string values for common credential key names, applied to request
+    and response bodies and to WebSocket text frames. It is a plain-text pattern match — it does
+    NOT parse or redact binary/protobuf/msgpack payloads (the WS binary frames this target uses
+    carry credentials in a non-JSON wire format and will NOT be redacted). Treat every captured
+    body and frame as sensitive until you have manually checked it, and do not share raw captures.
 """
 
 from __future__ import annotations
@@ -37,9 +43,10 @@ from typing import Any, IO
 
 from mitmproxy import ctx, http
 
-DEFAULT_HOSTS = "examplebroker-api.com,examplebroker,longport,whalesit,examplebroker-ctrl.com"
+DEFAULT_HOSTS = "examplebroker-api.com,examplebroker,examplebroker-brand2,examplebroker-brand3,examplebroker-ctrl.com"
 REDACT_HEADERS = re.compile(r"^(authorization|cookie|set-cookie|x-api-signature|x-auth-block|x-session-id)$", re.I)
 REDACT_BODY_KEYS = re.compile(rb'("(?:password|passwd|token|access_token|refresh_token|signature|secret)"\s*:\s*")([^"]*)(")', re.I)
+RUN_ID = str(int(time.time()))  # distinguishes filenames across separate captures into the same lb_dir
 
 
 def now() -> float:
@@ -57,7 +64,7 @@ class LBCapture:
         self.hosts: list[str] = []
         self.all = False
         self.max_body = 8 << 20
-        self.redact = False
+        self.redact = True
         self.preview = 200
         self._index: IO[str] | None = None
         self._n = 0
@@ -71,7 +78,7 @@ class LBCapture:
         loader.add_option("lb_hosts", str, DEFAULT_HOSTS, "comma-separated host substrings to capture")
         loader.add_option("lb_all", bool, False, "capture every host")
         loader.add_option("lb_max_body", int, 8 << 20, "max bytes of a body saved, 0 = unlimited")
-        loader.add_option("lb_redact", bool, False, "mask credentials in headers and JSON bodies")
+        loader.add_option("lb_redact", bool, True, "mask credentials in headers and JSON bodies")
         loader.add_option("lb_preview", int, 200, "characters of a WebSocket frame kept in the index")
 
     def configure(self, updated) -> None:
@@ -103,7 +110,7 @@ class LBCapture:
     def body_file(self, kind: str, name: str, data: bytes) -> str | None:
         if data is None:
             return None
-        if self.redact and kind.endswith("req"):
+        if self.redact:
             data = REDACT_BODY_KEYS.sub(rb"\1<redacted>\3", data)
         if self.max_body and len(data) > self.max_body:
             data = data[: self.max_body]
@@ -115,7 +122,7 @@ class LBCapture:
         except UnicodeDecodeError:
             text = False  # not UTF-8 text; store as .bin below
         ext = "txt" if text else "bin"
-        rel = os.path.join("bodies", f"{self._n:05d}-{kind}-{slug(name)}.{ext}")
+        rel = os.path.join("bodies", f"{RUN_ID}-{self._n:05d}-{kind}-{slug(name)}.{ext}")
         with open(os.path.join(self.dir, rel), "wb") as fh:
             fh.write(data)
         return rel
@@ -191,6 +198,8 @@ class LBCapture:
             return
         msg = flow.websocket.messages[-1]
         content = msg.content or b""
+        if self.redact:
+            content = REDACT_BODY_KEYS.sub(rb"\1<redacted>\3", content)
         st["n"] += 1
         st["bytes"] += len(content)
         direction = "C->S" if msg.from_client else "S->C"
@@ -200,7 +209,7 @@ class LBCapture:
         preview = ""
         try:
             preview = content.decode("utf-8")[: self.preview]
-        except Exception:
+        except UnicodeDecodeError:
             preview = "base64:" + base64.b64encode(content[: self.preview]).decode()
         self.write_index({
             "kind": "ws-msg", "t": now(), "id": flow.id, "host": flow.request.host,
