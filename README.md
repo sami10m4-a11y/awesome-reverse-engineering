@@ -1,9 +1,5 @@
 # Awesome Reverse Engineering [![Awesome](https://awesome.re/badge.svg)](https://awesome.re)
 
-> **Featured: [REA](https://github.com/morluto/rea)** — Agent-oriented reverse-engineering tools, from application behavior to native binaries. By the creators of awesome-reverse-engineering.
-
-[![REA — Reverse Engineer Anything](.github/rea-social-preview.png)](https://github.com/morluto/rea)
-
 A curated starting point for understanding binaries, applications, firmware, file formats, and protocols.
 
 Find a tool by the work you need to do. Each entry describes its purpose; commercial tools are marked **commercial**. This is an initial selection, open to additions and corrections.
@@ -359,6 +355,7 @@ Agent integrations expose existing analysis tools or coordinate an investigation
 - [OpenDeviceDB](https://github.com/opendevicedb/opendevicedb) - Experimental device-support registry with an MCP server for finding upstream protocol and firmware projects by model, FCC ID, or USB vid:pid; the npm server requires Node.js 20+, imported record quality varies, and claims/findings require a local checkout and pull request for public inclusion.
 - [radare2 MCP](https://github.com/radareorg/radare2-mcp) - Provides an MCP interface to radare2 for agent-driven binary analysis.
 - [re-audit](https://github.com/TLSRUF/re-audit) - Statically audits ELF/PE/Mach-O binaries and Android APKs for missing exploit mitigations (NX, PIE/ASLR, RELRO, stack canary), hardcoded secrets, and risky exported components; runs as a CLI or MCP server with no network access and no execution of the target. Findings are heuristic candidates for manual review, not confirmed vulnerabilities. Requires Python 3.10+.
+- [REA](https://github.com/morluto/rea) - Agent-oriented reverse-engineering tools spanning application behavior and native binaries, from the maintainers of this list (disclosed per CONTRIBUTING.md); check its own documentation for current scope and requirements.
 - [RES](https://github.com/alextnetto/res) - Experimental agent skill for documenting a SaaS web app's screens, business rules, data model, API shapes, and design tokens through the browser, with sandbox and change-ledger guidance; requires a browser-driving agent and Node.js 22+.
 - [ReverseAI](https://github.com/dagoSte/reverseai) - Static-analysis CLI and MCP server for binaries, Android packages and JavaScript bundles, with byte-linked findings and separate labels for tool-derived interpretations; requires Python 3.12+, and optional Ghidra, JADX, LIEF, YARA-X and Babel workers currently use Docker ARM64 images.
 - [WinDbg MCP](https://learn.microsoft.com/en-us/windows-hardware/drivers/debuggercmds/set-up-windbg-mcp) - Official MCP server built into WinDbg 1.2610.1001.0 and later; supported clients are VS Code with GitHub Copilot and GitHub Copilot CLI, with one active MCP client per WinDbg session.
