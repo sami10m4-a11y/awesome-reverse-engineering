@@ -53,7 +53,7 @@ function moduleExport(mod, name) {
  * On AAPCS64 (arm64) a 16-byte aggregate is passed in two GPRs: the low register holds
  * capacity (low 32) | len (high 32), the high register holds the data pointer.          */
 var UINT32_MASK = uint64('4294967295'); // 0xffffffff, spelled out so it can't be read as a signed literal
-var MAX_SANE_RUSTBUFFER_LEN = 16777216; // 0x1000000 (16 MiB) — a generous sanity cap, not a protocol limit
+var MAX_SANE_RUSTBUFFER_LEN = 16 * 1024 * 1024; // a generous sanity cap (16 MiB), not a protocol limit
 function rbLen(lo) { return lo.shr(32).and(UINT32_MASK).toNumber(); }
 function rbFromRegs(lo, hi) {
   try {
