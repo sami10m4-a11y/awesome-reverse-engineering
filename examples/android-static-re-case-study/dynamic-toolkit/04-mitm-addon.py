@@ -112,8 +112,8 @@ class LBCapture:
         try:
             data.decode("utf-8")
             text = True
-        except Exception:
-            pass
+        except UnicodeDecodeError:
+            text = False  # not UTF-8 text; store as .bin below
         ext = "txt" if text else "bin"
         rel = os.path.join("bodies", f"{self._n:05d}-{kind}-{slug(name)}.{ext}")
         with open(os.path.join(self.dir, rel), "wb") as fh:

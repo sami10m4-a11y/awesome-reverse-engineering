@@ -52,12 +52,14 @@ function moduleExport(mod, name) {
 /* uniffi RustBuffer is  { i32 capacity; i32 len; u8 *data }  == 16 bytes, align 8.
  * On AAPCS64 (arm64) a 16-byte aggregate is passed in two GPRs: the low register holds
  * capacity (low 32) | len (high 32), the high register holds the data pointer.          */
-function rbLen(lo) { return lo.shr(32).and(0xffffffff).toInt32() >>> 0; }
+var UINT32_MASK = uint64('4294967295'); // 0xffffffff, spelled out so it can't be read as a signed literal
+var MAX_SANE_RUSTBUFFER_LEN = 16777216; // 0x1000000 (16 MiB) — a generous sanity cap, not a protocol limit
+function rbLen(lo) { return lo.shr(32).and(UINT32_MASK).toNumber(); }
 function rbFromRegs(lo, hi) {
   try {
     if (lo.isNull() && hi.isNull()) return null;
     var len = rbLen(lo);
-    if (len === 0 || len > 0x1000000) return null;
+    if (len === 0 || len > MAX_SANE_RUSTBUFFER_LEN) return null;
     var data = ptr(hi);
     if (data.isNull()) return null;
     return { len: len, data: data };
