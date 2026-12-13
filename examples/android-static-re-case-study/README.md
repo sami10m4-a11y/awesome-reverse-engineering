@@ -12,7 +12,10 @@ app's actual values — this file is a narrative write-up, not a reproducible fi
 architecture, TLS-posture pattern, and tool-mapping are preserved from the original analysis because
 they generalize across broker-style apps built the same way (thin Java/Kotlin shell + native engine).
 
-Method: **static analysis only, offline, no execution of the target, no traffic interception.**
+Method: **static analysis**, plus a genericized **dynamic-analysis toolkit** in
+[`dynamic-toolkit/`](dynamic-toolkit/) (Frida scripts + a mitmproxy addon + a runbook) for the
+follow-on phase described in §8. The scripts are syntax-checked, not run against a live app here —
+see `dynamic-toolkit/runbook.md` §7 for exactly what was and wasn't executed.
 
 ---
 
@@ -174,6 +177,13 @@ Dynamic (needs a rooted device/emulator **you own**, with an account **you own**
 10. Root/Frida-evasion triage if the app aborts early — the detection strings from step 5 tell you
     exactly which paths and libraries it probes.
 
+Steps 6–10 are implemented as runnable (genericized) scripts in
+[`dynamic-toolkit/`](dynamic-toolkit/): `00-recon.js` (read-only discovery), `01-unpin-java.js`
+(Java/runtime TLS access), `02-engine-uniffi.js` (native-engine binding hooks — often the highest-value
+layer, since it needs no TLS patching at all), `03-native-probe.js` (native fallback), and
+`04-mitm-addon.py` (HTTP + WebSocket recorder). `dynamic-toolkit/runbook.md` has the layer model, setup,
+procedure and a troubleshooting decision table.
+
 Tooling fit: this maps to entries in this list (`JADX`, `Apktool`, `Androguard`, `Frida`, `mitmproxy`,
 `Ghidra`/`radare2`/`Binary Ninja` for native engines, `MobSF` for a baseline report, `frida-tools` +
 unpinning scripts). `Blutter`/`reFlutter`/`hermes-dec`/`Il2CppDumper` would not apply to an app built
@@ -192,6 +202,13 @@ case-re/dex-strings.txt                     unique DEX strings
 case-re/dex/classes*.dex                    extracted multi-dex
 case-re/src/*.java                          decompiled classes
 case-re/entries.txt                         full zip listing
+
+dynamic-toolkit/runbook.md                  dynamic-phase runbook: setup, procedure, decision table
+dynamic-toolkit/00-recon.js                 read-only runtime discovery
+dynamic-toolkit/01-unpin-java.js            Java/Runtime TLS access (add_ca | trust_all)
+dynamic-toolkit/02-engine-uniffi.js         native-engine binding hooks -> cleartext traffic
+dynamic-toolkit/03-native-probe.js          native fallback: init hooks, FFI argument decode, connect()
+dynamic-toolkit/04-mitm-addon.py            mitmproxy HTTP+WebSocket recorder
 ```
 
 Legal: analysing a client you obtained is fine; bypassing TLS or login protections of a **live**
